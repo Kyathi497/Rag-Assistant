@@ -1,0 +1,11 @@
+
+# NestJS Observe key pair
+.env
+node_modules
+.claude
+dist
+.agents
+AGENTS.md
+CLAUDE.md
+
+/generated/prisma

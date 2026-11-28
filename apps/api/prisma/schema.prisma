@@ -1,0 +1,120 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum DocStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum Visibility {
+  PUBLIC
+  DEPARTMENT
+  RESTRICTED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model Department {
+  id  String @id @default(uuid())
+  name  String
+  users  User[]
+  documents Document[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(VIEWER)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime @default(now())
+}
+
+model Document {
+  id             String     @id @default(uuid())
+  title          String
+  fileName       String
+  mimeType       String
+  sizeBytes      Int
+  storagePath    String
+  contentHash    String
+  status         DocStatus  @default(UPLOADED)
+  error          String?
+  version        Int        @default(1)   // newest uploaded file
+  indexedVersion Int?                     // version live in search
+  visibility     Visibility @default(DEPARTMENT)
+  departmentId   String?
+  department     Department? @relation(fields: [departmentId], references: [id])
+  uploadedById   String
+  chunks         Chunk[]
+  access         DocumentAccess[]
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+}
+
+model DocumentAccess {
+  documentId String
+  userId     String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  @@id([documentId, userId])
+}
+
+model Chunk {                         // written by the Python service
+  id              String   @id @default(dbgenerated("gen_random_uuid()::text"))
+  documentId      String
+  document        Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion Int
+  chunkIndex      Int
+  content         String
+  tokenCount      Int
+  pageNumber      Int?
+  heading         String?
+  embedding       Unsupported("vector(1536)")?
+  tsv             Unsupported("tsvector")?
+  @@index([documentId, documentVersion])
+}
+ 
+model Conversation {
+  id        String    @id @default(uuid())
+  userId    String
+  title     String    @default("New chat")
+  messages  Message[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+ 
+
+model Message {
+  id             String       @id @default(uuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  citations      Json?
+  createdAt      DateTime     @default(now())
+}
