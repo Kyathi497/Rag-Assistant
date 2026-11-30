@@ -1,0 +1,21 @@
+import { Transform } from 'class-transformer';
+import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+
+export class RegisterDto {
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsEmail()
+  email: string;
+
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  name: string;
+
+  // bcrypt only uses the first 72 bytes of a password.
+  @IsString()
+  @MinLength(8)
+  @MaxLength(72)
+  password: string;
+}

@@ -38,9 +38,9 @@ enum MessageRole {
 }
 
 model Department {
-  id  String @id @default(uuid())
-  name  String
-  users  User[]
+  id        String     @id @default(uuid())
+  name      String     @unique
+  users     User[]
   documents Document[]
 }
 
@@ -84,7 +84,14 @@ model DocumentAccess {
   @@id([documentId, userId])
 }
 
-model Chunk {                         // written by the Python service
+// Written by the Python service.
+// The tsv column (generated) and the HNSW index on embedding are created by the
+// search_indexes migration, because Prisma cannot describe them. When you create
+// a new migration, delete these lines from the generated SQL if they appear:
+//   DROP INDEX "chunk_embedding_hnsw";
+//   ALTER COLUMN "tsv" DROP DEFAULT
+//   ALTER COLUMN "id" SET DEFAULT gen_random_uuid()::text
+model Chunk {
   id              String   @id @default(dbgenerated("gen_random_uuid()::text"))
   documentId      String
   document        Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
@@ -97,6 +104,7 @@ model Chunk {                         // written by the Python service
   embedding       Unsupported("vector(1536)")?
   tsv             Unsupported("tsvector")?
   @@index([documentId, documentVersion])
+  @@index([tsv], type: Gin, map: "chunk_tsv_idx")
 }
  
 model Conversation {
