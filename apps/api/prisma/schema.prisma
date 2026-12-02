@@ -75,6 +75,8 @@ model Document {
   access         DocumentAccess[]
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
+
+  @@index([contentHash])
 }
 
 model DocumentAccess {
