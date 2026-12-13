@@ -4,7 +4,7 @@ A chat assistant that answers questions from your organization's documents. User
 
 Each document has an access level, so users only get answers from documents they're allowed to see.
 
-> **Status:** early development. Auth, document upload and the ingestion pipeline (parse, chunk, embed, store) are built. Search and chat are not built yet.
+> **Status:** early development. Auth, document upload, the ingestion pipeline (parse, chunk, embed, store), hybrid search and chat with citations are built. Conversation history and the web UI are not built yet.
 
 ## Features (planned)
 
@@ -49,8 +49,8 @@ The API and the AI service authenticate to each other with a shared `INTERNAL_TO
 | --- | --- |
 | Frontend | Next.js 16, React 19, Tailwind CSS 4, TypeScript |
 | Backend API | NestJS 12, Prisma 7, Passport + JWT, bcrypt |
-| AI service | Python 3.12, FastAPI, Celery, LangChain (OpenAI), tiktoken, PyMuPDF, pypdf, python-docx |
-| Models | OpenAI `text-embedding-3-small` (embeddings), `gpt-4.1-mini` (chat) |
+| AI service | Python 3.12, FastAPI, Celery, LangChain (OpenAI client), tiktoken, PyMuPDF, pypdf, python-docx |
+| Models | OpenAI `text-embedding-3-small` (embeddings), xAI Grok (chat, through xAI's OpenAI-compatible API) |
 | Data | PostgreSQL 16 + pgvector, Redis 7 |
 | Tooling | pnpm, uv, Docker Compose, Jest, oxlint, Prettier, pytest, Ruff |
 
@@ -82,7 +82,7 @@ rag-assistant/
 - Node.js 20+ and [pnpm](https://pnpm.io)
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
 - Docker Desktop
-- An OpenAI API key
+- An OpenAI API key (embeddings) and an xAI API key (chat)
 
 ### 1. Start Postgres and Redis
 
@@ -155,9 +155,11 @@ pnpm dev                  # http://localhost:3000
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
 | `REDIS_URL` | Redis address for Celery |
-| `OPENAI_API_KEY` | OpenAI API key |
+| `OPENAI_API_KEY` | OpenAI API key, used for embeddings |
 | `OPENAI_EMBED_MODEL` | Embedding model, e.g. `text-embedding-3-small` |
-| `OPENAI_CHAT_MODEL` | Chat model, e.g. `gpt-4.1-mini` |
+| `XAI_API_KEY` | xAI API key, used for chat |
+| `XAI_CHAT_MODEL` | Grok model name, e.g. `grok-4`. Check the xAI console for the models your key can use |
+| `XAI_BASE_URL` | xAI endpoint, default `https://api.x.ai/v1` |
 | `INTERNAL_TOKEN` | Must match the API's value |
 | `NEST_INTERNAL_URL` | API internal routes, e.g. `http://localhost:4000/internal` |
 | `STORAGE_DIR` | Same uploads folder the API uses |
