@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -8,10 +9,11 @@ import {
   StreamableFile,
   UnsupportedMediaTypeException,
 } from '@nestjs/common';
-import { Prisma, Role, Visibility } from '@prisma/client';
+import { DocStatus, Prisma, Role, Visibility } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
 import type { AuthUser } from '../auth/auth-user';
+import { AiClient } from '../ai/ai-client.service';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   STORAGE_SERVICE,
@@ -58,6 +60,7 @@ export class DocumentsService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(STORAGE_SERVICE) private readonly storage: StorageService,
+    private readonly ai: AiClient,
   ) {}
 
   // ---------- upload ----------
@@ -117,10 +120,13 @@ export class DocumentsService {
         },
         select: documentSelect,
       });
-      // TODO Phase 3: call AI service /ingest
-      //   ai.ingest({ document_id, version: 1, storage_path, mime_type }),
-      //   then set status PROCESSING (or FAILED with the error if it is down).
-      return { document, duplicate: false };
+      const started = await this.startIngestion({
+        id,
+        version: 1,
+        storagePath,
+        mimeType: type.mime,
+      });
+      return { document: { ...document, ...started }, duplicate: false };
     } catch (e) {
       // Don't leave an orphan file behind when the row was not created.
       await this.storage.remove(storagePath).catch(() => undefined);
@@ -247,6 +253,102 @@ export class DocumentsService {
         `Could not remove file ${doc.storagePath}: ${String(e)}`,
       );
     });
+  }
+
+  // ---------- ingestion ----------
+
+  /** Starts over for a document whose processing failed (or got stuck). */
+  async reindex(user: AuthUser, id: string): Promise<DocumentView> {
+    const doc = await this.findVisible(user, id);
+    if (!canManage(user, doc)) {
+      throw new ForbiddenException('You cannot change this document');
+    }
+    const current = await this.prisma.document.findUniqueOrThrow({
+      where: { id },
+      select: { status: true, version: true },
+    });
+    if (current.status === DocStatus.PROCESSING) {
+      throw new ConflictException('This document is already being processed');
+    }
+    const started = await this.startIngestion({
+      id,
+      version: current.version,
+      storagePath: doc.storagePath,
+      mimeType: doc.mimeType,
+    });
+    return this.prisma.document
+      .findUniqueOrThrow({
+        where: { id },
+        select: documentSelect,
+      })
+      .then((d) => ({ ...d, ...started }));
+  }
+
+  /**
+   * Hands the file to the AI service and records the outcome: PROCESSING when
+   * it accepted the job, FAILED (with the reason) when it did not. Never throws,
+   * so an upload still succeeds while the AI service is down and can be retried.
+   */
+  private async startIngestion(doc: {
+    id: string;
+    version: number;
+    storagePath: string;
+    mimeType: string;
+  }): Promise<{ status: DocStatus; error: string | null }> {
+    let state: { status: DocStatus; error: string | null };
+    try {
+      await this.ai.ingest({
+        documentId: doc.id,
+        version: doc.version,
+        storagePath: doc.storagePath,
+        mimeType: doc.mimeType,
+      });
+      state = { status: DocStatus.PROCESSING, error: null };
+    } catch (e) {
+      state = { status: DocStatus.FAILED, error: (e as Error).message };
+    }
+    // Only move forward from UPLOADED/FAILED: the AI service may already have
+    // reported back (READY) before this write runs.
+    await this.prisma.document.updateMany({
+      where: {
+        id: doc.id,
+        version: doc.version,
+        status: { in: [DocStatus.UPLOADED, DocStatus.FAILED] },
+      },
+      data: state,
+    });
+    return state;
+  }
+
+  /** Applies a progress report from the AI service. Reports for old versions are ignored. */
+  async applyIngestStatus(
+    id: string,
+    report: { version: number; status: DocStatus; error?: string },
+  ): Promise<void> {
+    const data: Prisma.DocumentUpdateManyMutationInput =
+      report.status === DocStatus.READY
+        ? {
+            status: DocStatus.READY,
+            error: null,
+            indexedVersion: report.version,
+          }
+        : report.status === DocStatus.FAILED
+          ? {
+              status: DocStatus.FAILED,
+              error: report.error ?? 'Processing failed',
+            }
+          : { status: DocStatus.PROCESSING, error: null };
+
+    const { count } = await this.prisma.document.updateMany({
+      // version must match: a late report about v1 must not overwrite v2.
+      where: { id, version: report.version },
+      data,
+    });
+    if (count === 0) {
+      const exists = await this.prisma.document.count({ where: { id } });
+      if (!exists) throw new NotFoundException('Document not found');
+      this.logger.warn(`Ignored stale status for ${id} v${report.version}`);
+    }
   }
 
   // ---------- helpers ----------

@@ -4,7 +4,7 @@ A chat assistant that answers questions from your organization's documents. User
 
 Each document has an access level, so users only get answers from documents they're allowed to see.
 
-> **Status:** early development. The database schema and the service skeletons are set up. Upload, ingestion, search and chat are not built yet.
+> **Status:** early development. Auth, document upload and the ingestion pipeline (parse, chunk, embed, store) are built. Search and chat are not built yet.
 
 ## Features (planned)
 
@@ -118,6 +118,13 @@ pnpm start:dev            # http://localhost:4000
 cd services/ai
 uv sync
 uv run uvicorn app.main:app --reload --port 8000    # http://localhost:8000/health
+```
+
+In a second terminal, start the worker that processes uploads (on Windows keep `--pool=solo`):
+
+```bash
+cd services/ai
+uv run celery -A app.worker.celery_app worker --loglevel=info --pool=solo
 ```
 
 ### 5. Run the web app

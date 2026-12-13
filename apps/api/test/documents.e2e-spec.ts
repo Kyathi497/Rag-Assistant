@@ -2,14 +2,16 @@
 // Needs Postgres running and the seed applied (npx prisma db seed).
 // Files go to a temporary folder, not the real storage/.
 import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { AiClient } from './../src/ai/ai-client.service';
 import { PrismaService } from './../src/prisma/prisma.service';
 
 const fixture = (name: string) => join(__dirname, 'fixtures', name);
@@ -20,9 +22,14 @@ describe('Documents (e2e)', () => {
   let app: INestApplication<App>;
   let prisma: PrismaService;
   let storageDir: string;
+  let internalToken: string;
+  // Stands in for the AI service, which is not running during tests.
+  const ingest = jest.fn<Promise<void>, [unknown]>();
   let admin: ReturnType<typeof request.agent>;
   let editor: ReturnType<typeof request.agent>; // HR
   let viewer: ReturnType<typeof request.agent>; // Engineering
+
+  beforeEach(() => ingest.mockReset().mockResolvedValue(undefined));
 
   const hashes = FIXTURES.map((f) =>
     createHash('sha256')
@@ -49,7 +56,10 @@ describe('Documents (e2e)', () => {
     const { AppModule } = await import('./../src/app.module');
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(AiClient)
+      .useValue({ ingest })
+      .compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(
@@ -57,6 +67,7 @@ describe('Documents (e2e)', () => {
     );
     await app.init();
     prisma = app.get(PrismaService);
+    internalToken = app.get(ConfigService).getOrThrow('INTERNAL_TOKEN');
     await cleanUp();
 
     admin = await login('admin@example.com');
@@ -80,7 +91,7 @@ describe('Documents (e2e)', () => {
         .attach('file', fixture(name))
         .expect(201);
       expect(res.body).toMatchObject({
-        status: 'UPLOADED',
+        status: 'PROCESSING',
         visibility: 'DEPARTMENT',
         version: 1,
         duplicate: false,
@@ -154,7 +165,7 @@ describe('Documents (e2e)', () => {
   it('lists with title search, status filter and paging', async () => {
     const res = await admin
       .get('/documents')
-      .query({ q: 'LEAVE', status: 'UPLOADED', pageSize: 1 })
+      .query({ q: 'LEAVE', status: 'PROCESSING', pageSize: 1 })
       .expect(200);
     expect(res.body).toMatchObject({ page: 1, pageSize: 1 });
     expect(res.body.items).toHaveLength(1);
@@ -186,6 +197,87 @@ describe('Documents (e2e)', () => {
 
     await editor.patch(`/documents/${pdfId}`).send({ userIds: [] }).expect(200);
     await viewer.get(`/documents/${pdfId}`).expect(404);
+  });
+
+  it('sends the file to the AI service on upload', async () => {
+    expect(ingest).not.toHaveBeenCalled(); // reset before this test
+    const row = await prisma.document.findUniqueOrThrow({
+      where: { id: pdfId },
+    });
+    await prisma.document.update({
+      where: { id: pdfId },
+      data: { status: 'FAILED', error: 'x' },
+    });
+    await editor.post(`/documents/${pdfId}/reindex`).expect(202);
+    expect(ingest).toHaveBeenCalledWith({
+      documentId: pdfId,
+      version: 1,
+      storagePath: row.storagePath,
+      mimeType: 'application/pdf',
+    });
+  });
+
+  it('marks the document FAILED when the AI service is down, and reindex retries', async () => {
+    ingest.mockRejectedValueOnce(new Error('The AI service is not reachable'));
+    const res = await editor
+      .post('/documents/' + pdfId + '/reindex')
+      .expect(202);
+    expect(res.body).toMatchObject({
+      status: 'FAILED',
+      error: 'The AI service is not reachable',
+    });
+    const retry = await editor.post(`/documents/${pdfId}/reindex`).expect(202);
+    expect(retry.body.status).toBe('PROCESSING');
+    // Already processing: a second retry is refused.
+    await editor.post(`/documents/${pdfId}/reindex`).expect(409);
+    await viewer.post(`/documents/${pdfId}/reindex`).expect(403);
+  });
+
+  describe('internal status callback', () => {
+    const url = () => `/internal/documents/${pdfId}/status`;
+    const call = (body: object, token: string | undefined = internalToken) => {
+      const req = request(app.getHttpServer()).patch(url());
+      return (token ? req.set('x-internal-token', token) : req).send(body);
+    };
+
+    it('rejects a missing or wrong token, even for a logged-in user', async () => {
+      await call({ version: 1, status: 'READY' }, '').expect(401);
+      await call({ version: 1, status: 'READY' }, 'nope').expect(401);
+      await admin
+        .patch(url())
+        .send({ version: 1, status: 'READY' })
+        .expect(401);
+    });
+
+    it('records READY with indexedVersion, then FAILED with the reason', async () => {
+      await call({ version: 1, status: 'READY' }).expect(204);
+      const ready = await admin.get(`/documents/${pdfId}`).expect(200);
+      expect(ready.body).toMatchObject({
+        status: 'READY',
+        indexedVersion: 1,
+        error: null,
+      });
+
+      await call({ version: 1, status: 'FAILED', error: 'bad pdf' }).expect(
+        204,
+      );
+      const failed = await admin.get(`/documents/${pdfId}`).expect(200);
+      expect(failed.body).toMatchObject({ status: 'FAILED', error: 'bad pdf' });
+      // A failed re-run must not take the live version out of search.
+      expect(failed.body.indexedVersion).toBe(1);
+    });
+
+    it('ignores reports about another version and validates the body', async () => {
+      await call({ version: 7, status: 'READY' }).expect(204);
+      const doc = await admin.get(`/documents/${pdfId}`).expect(200);
+      expect(doc.body.status).toBe('FAILED');
+      await call({ version: 1, status: 'UPLOADED' }).expect(400);
+      await request(app.getHttpServer())
+        .patch('/internal/documents/' + randomUUID() + '/status')
+        .set('x-internal-token', internalToken)
+        .send({ version: 1, status: 'READY' })
+        .expect(404);
+    });
   });
 
   it('deletes the row and the file', async () => {

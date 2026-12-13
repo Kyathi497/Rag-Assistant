@@ -37,7 +37,7 @@ export class DocumentsController {
    */
   @Post()
   @Roles(Role.ADMIN, Role.EDITOR)
-  @UseInter/ceptors(
+  @UseInterceptors(
     FileInterceptor('file', {
       limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
     }),
@@ -80,6 +80,17 @@ export class DocumentsController {
     @Body() dto: UpdateDocumentDto,
   ) {
     return this.documents.update(user, id, dto);
+  }
+
+  /** Retries processing, e.g. after the AI service was down. */
+  @Post(':id/reindex')
+  @Roles(Role.ADMIN, Role.EDITOR)
+  @HttpCode(202)
+  reindex(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.documents.reindex(user, id);
   }
 
   @Delete(':id')
