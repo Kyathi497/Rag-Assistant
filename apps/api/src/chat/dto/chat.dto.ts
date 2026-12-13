@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -15,6 +16,11 @@ export class ChatDto {
   @IsNotEmpty()
   @MaxLength(1000)
   question!: string;
+
+  /** Continue this conversation. Leave out to start a new one. */
+  @IsOptional()
+  @IsUUID()
+  conversationId?: string;
 
   /** How many document chunks to give the model as context. */
   @IsOptional()

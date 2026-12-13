@@ -52,6 +52,7 @@ model User {
   role         Role     @default(VIEWER)
   departmentId String?
   department   Department? @relation(fields: [departmentId], references: [id])
+  conversations Conversation[]
   createdAt    DateTime @default(now())
 }
 
@@ -112,10 +113,13 @@ model Chunk {
 model Conversation {
   id        String    @id @default(uuid())
   userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   title     String    @default("New chat")
   messages  Message[]
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
+
+  @@index([userId, updatedAt])
 }
  
 
@@ -127,4 +131,6 @@ model Message {
   content        String
   citations      Json?
   createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }

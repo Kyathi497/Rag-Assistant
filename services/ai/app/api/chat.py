@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -19,11 +19,18 @@ class ChatScope(BaseModel):
     title: Annotated[str, Field(max_length=200)] = "Document"
 
 
+class ChatTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: Annotated[str, Field(max_length=8000)]
+
+
 class ChatRequest(BaseModel):
     question: Annotated[str, Field(min_length=1, max_length=1000)]
     # The document versions this user may see. Decided by the API, never by the client.
     scopes: Annotated[list[ChatScope], Field(max_length=5000)]
     top_k: Annotated[int, Field(ge=1, le=10)] = 5
+    # Earlier turns of this conversation, oldest first. Context only.
+    history: Annotated[list[ChatTurn], Field(max_length=10)] = []
 
 
 class CitationOut(BaseModel):
@@ -58,6 +65,7 @@ def chat(
         searcher=PostgresChunkSearcher(settings.database_url),
         llm=GrokChat(settings),
         top_k=req.top_k,
+        history=[(t.role, t.content) for t in req.history],
         candidates=settings.search_candidates,
         rrf_k=settings.rrf_k,
     )

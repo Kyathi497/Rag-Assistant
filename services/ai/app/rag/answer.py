@@ -34,6 +34,7 @@ def answer_question(
     top_k: int = 5,
     candidates: int = 20,
     rrf_k: int = 60,
+    history: list[tuple[str, str]] | None = None,
 ) -> Answer:
     """Finds the best chunks, asks the model to answer from them, and returns
     the answer with only the sources it actually cited."""
@@ -49,7 +50,7 @@ def answer_question(
     if not hits:
         return Answer(NOT_FOUND, [])  # nothing to ground an answer on: skip the model
 
-    text = llm.complete(build_messages(question, hits, titles))
+    text = llm.complete(build_messages(question, hits, titles, history))
     cited = sorted({int(n) for n in _CITE.findall(text)})
     citations = [
         Citation(n, hits[n - 1], titles.get(hits[n - 1].document_id, "Document"))

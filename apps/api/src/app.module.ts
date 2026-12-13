@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { ChatModule } from './chat/chat.module';
+import { ConversationsModule } from './conversations/conversations.module';
 import { DocumentsModule } from './documents/documents.module';
 import { InternalModule } from './internal/internal.module';
 import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
@@ -34,6 +35,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     InternalModule,
     SearchModule,
     ChatModule,
+    ConversationsModule,
   ],
   controllers: [AppController],
   providers: [

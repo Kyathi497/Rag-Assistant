@@ -35,6 +35,11 @@ export interface ChatCitation {
   snippet: string;
 }
 
+export interface ChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
 export interface ChatAnswer {
   answer: string;
   citations: ChatCitation[];
@@ -154,6 +159,7 @@ export class AiClient {
     question: string,
     scopes: (SearchScope & { title: string })[],
     topK: number,
+    history: ChatTurn[] = [],
   ): Promise<ChatAnswer> {
     let res: Response;
     try {
@@ -166,6 +172,7 @@ export class AiClient {
         body: JSON.stringify({
           question,
           top_k: topK,
+          history,
           scopes: scopes.map((s) => ({
             document_id: s.documentId,
             version: s.version,
