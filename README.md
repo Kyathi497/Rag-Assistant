@@ -4,7 +4,7 @@ A chat assistant that answers questions from your organization's documents. User
 
 Each document has an access level, so users only get answers from documents they're allowed to see.
 
-> **Status:** early development. Auth, document upload, the ingestion pipeline (parse, chunk, embed, store), hybrid search, chat with citations and conversation history are built. The web UI is not built yet.
+> **Status:** early development. Auth, document upload, the ingestion pipeline (parse, chunk, embed, store), hybrid search, chat with citations and conversation history and the web UI (login, chat, documents) are built.
 
 ## Features (planned)
 
