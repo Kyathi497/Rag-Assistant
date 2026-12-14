@@ -18,6 +18,10 @@ class FakeEmbedder:
         self.texts = texts
         return [[0.5, 0.5, 0.5] for _ in texts]
 
+    def embed_query(self, query):
+        self.texts = [query]
+        return [0.5, 0.5, 0.5]
+
 
 class FakeSearcher:
     def __init__(self, vector=(), text=()):
@@ -101,7 +105,7 @@ def test_search_endpoint_returns_hits(monkeypatch):
     import app.api.search as route
 
     searcher = FakeSearcher(vector=[hit("a")], text=[hit("a")])
-    monkeypatch.setattr(route, "OpenAIEmbedder", lambda settings: FakeEmbedder())
+    monkeypatch.setattr(route, "LocalEmbedder", lambda settings: FakeEmbedder())
     monkeypatch.setattr(route, "PostgresChunkSearcher", lambda url: searcher)
     resp = TestClient(app).post(
         "/search",

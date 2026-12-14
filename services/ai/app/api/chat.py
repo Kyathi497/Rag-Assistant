@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.config import Settings, get_settings
-from app.ingestion.embed import OpenAIEmbedder
+from app.ingestion.embed import LocalEmbedder
 from app.rag.answer import answer_question
 from app.rag.llm import GrokChat
 from app.retrieval.search import PostgresChunkSearcher, Scope
@@ -61,7 +61,7 @@ def chat(
         question=req.question,
         scopes=[Scope(s.document_id, s.version) for s in req.scopes],
         titles={s.document_id: s.title for s in req.scopes},
-        embedder=OpenAIEmbedder(settings),
+        embedder=LocalEmbedder(settings),
         searcher=PostgresChunkSearcher(settings.database_url),
         llm=GrokChat(settings),
         top_k=req.top_k,

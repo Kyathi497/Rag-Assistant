@@ -52,7 +52,7 @@ def hybrid_search(
     """Runs both searches, fuses their rankings and returns the best top_k chunks."""
     if not scopes or not query.strip():
         return []
-    embedding = embedder.embed([query])[0]
+    embedding = embedder.embed_query(query)
     by_vector = searcher.vector_search(embedding, scopes, candidates)
     by_text = searcher.text_search(query, scopes, candidates)
 

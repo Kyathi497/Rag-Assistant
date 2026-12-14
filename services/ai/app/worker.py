@@ -2,7 +2,7 @@ from celery import Celery
 
 from app.callbacks import ApiStatusReporter
 from app.config import get_settings
-from app.ingestion.embed import OpenAIEmbedder
+from app.ingestion.embed import LocalEmbedder
 from app.ingestion.errors import IngestError
 from app.ingestion.pipeline import ingest_document
 from app.ingestion.store import PostgresChunkStore
@@ -26,7 +26,7 @@ def ingest_task(
             storage_path=storage_path,
             mime_type=mime_type,
             storage_dir=settings.storage_dir,
-            embedder=OpenAIEmbedder(settings),
+            embedder=LocalEmbedder(settings),
             store=PostgresChunkStore(settings.database_url),
             reporter=ApiStatusReporter(settings),
             chunk_tokens=settings.chunk_tokens,

@@ -11,8 +11,8 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str = "redis://localhost:6379/0"
-    openai_api_key: str = ""
-    openai_embed_model: str = "text-embedding-3-small"
+    # Local embedding model. The vector(384) column in the database matches it.
+    embed_model: str = "BAAI/bge-small-en-v1.5"
 
     # Chat runs on xAI (Grok). Its API follows the OpenAI format.
     xai_api_key: str = ""
@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     storage_dir: Path = Path("../../storage")
 
     # Chunking: sizes are in tokens.
-    chunk_tokens: int = 500
+    chunk_tokens: int = 350
     chunk_overlap_tokens: int = 50
     embed_batch_size: int = 100
 

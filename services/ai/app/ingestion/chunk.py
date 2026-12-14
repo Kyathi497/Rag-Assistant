@@ -7,7 +7,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 from app.ingestion.parse import Section
 
-_ENCODING = "cl100k_base"  # used by OpenAI's text-embedding-3 models
+_ENCODING = "cl100k_base"  # only used to measure chunk size; the embedding model has its own tokenizer
 
 
 @dataclass(frozen=True)
@@ -20,7 +20,7 @@ class Chunk:
 
 
 def chunk_sections(
-    sections: list[Section], chunk_tokens: int = 500, overlap_tokens: int = 50
+    sections: list[Section], chunk_tokens: int = 350, overlap_tokens: int = 50
 ) -> list[Chunk]:
     splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
         encoding_name=_ENCODING,

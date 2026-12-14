@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.config import Settings, get_settings
-from app.ingestion.embed import OpenAIEmbedder
+from app.ingestion.embed import LocalEmbedder
 from app.retrieval.search import PostgresChunkSearcher, Scope, hybrid_search
 from app.security import require_internal_token
 
@@ -41,7 +41,7 @@ def search(
     hits = hybrid_search(
         query=req.query,
         scopes=[Scope(s.document_id, s.version) for s in req.scopes],
-        embedder=OpenAIEmbedder(settings),
+        embedder=LocalEmbedder(settings),
         searcher=PostgresChunkSearcher(settings.database_url),
         top_k=req.top_k,
         candidates=settings.search_candidates,

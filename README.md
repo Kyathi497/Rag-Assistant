@@ -38,7 +38,7 @@ Each document has an access level, so users only get answers from documents they
 | `apps/web` | Frontend: login, document management and chat UI. |
 | `apps/api` | Main backend: auth (JWT), users, departments, document uploads, access checks and conversations. Owns the database schema through Prisma. |
 | `services/ai` | AI service: parses files, chunks and embeds them, and runs retrieval and answer generation. Writes the `Chunk` rows. Calls back to the API on its `/internal` routes. |
-| Postgres | All app data, plus chunk embeddings (`vector(1536)`) and full-text index (`tsvector`). |
+| Postgres | All app data, plus chunk embeddings (`vector(384)`) and full-text index (`tsvector`). |
 | Redis | Queue for background ingestion jobs (Celery). |
 
 The API and the AI service authenticate to each other with a shared `INTERNAL_TOKEN`.
@@ -49,8 +49,8 @@ The API and the AI service authenticate to each other with a shared `INTERNAL_TO
 | --- | --- |
 | Frontend | Next.js 16, React 19, Tailwind CSS 4, TypeScript |
 | Backend API | NestJS 12, Prisma 7, Passport + JWT, bcrypt |
-| AI service | Python 3.12, FastAPI, Celery, LangChain (OpenAI client), tiktoken, PyMuPDF, pypdf, python-docx |
-| Models | OpenAI `text-embedding-3-small` (embeddings), xAI Grok (chat, through xAI's OpenAI-compatible API) |
+| AI service | Python 3.12, FastAPI, Celery, LangChain (xAI chat client), fastembed, tiktoken, PyMuPDF, pypdf, python-docx |
+| Models | `BAAI/bge-small-en-v1.5` (embeddings, run locally), xAI Grok (chat, through xAI's OpenAI-compatible API) |
 | Data | PostgreSQL 16 + pgvector, Redis 7 |
 | Tooling | pnpm, uv, Docker Compose, Jest, oxlint, Prettier, pytest, Ruff |
 
@@ -82,7 +82,7 @@ rag-assistant/
 - Node.js 20+ and [pnpm](https://pnpm.io)
 - Python 3.12 and [uv](https://docs.astral.sh/uv/)
 - Docker Desktop
-- An OpenAI API key (embeddings) and an xAI API key (chat)
+- An xAI API key (chat). Embeddings run locally; the model (~130 MB) downloads on first use
 
 ### 1. Start Postgres and Redis
 
@@ -155,8 +155,7 @@ pnpm dev                  # http://localhost:3000
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string |
 | `REDIS_URL` | Redis address for Celery |
-| `OPENAI_API_KEY` | OpenAI API key, used for embeddings |
-| `OPENAI_EMBED_MODEL` | Embedding model, e.g. `text-embedding-3-small` |
+| `EMBED_MODEL` | Local embedding model, default `BAAI/bge-small-en-v1.5` (384 dimensions) |
 | `XAI_API_KEY` | xAI API key, used for chat |
 | `XAI_CHAT_MODEL` | Grok model name, e.g. `grok-4`. Check the xAI console for the models your key can use |
 | `XAI_BASE_URL` | xAI endpoint, default `https://api.x.ai/v1` |

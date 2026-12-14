@@ -104,7 +104,7 @@ model Chunk {
   tokenCount      Int
   pageNumber      Int?
   heading         String?
-  embedding       Unsupported("vector(1536)")?
+  embedding       Unsupported("vector(384)")?
   tsv             Unsupported("tsvector")?
   @@index([documentId, documentVersion])
   @@index([tsv], type: Gin, map: "chunk_tsv_idx")

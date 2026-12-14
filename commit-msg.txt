@@ -1,0 +1,10 @@
+@
+feat(ai,web): use local bge embeddings; fix chat loading and hydration
+
+- Switch embeddings from OpenAI to local BAAI/bge-small-en-v1.5 (fastembed),
+  with a vector(384) migration that resets documents for re-indexing
+- Remove OPENAI_API_KEY/OPENAI_EMBED_MODEL; add EMBED_MODEL setting
+- Lower the chunk size from 500 to 350 tokens to fit the models 512-token limit
+- Fix chat spinner that never cleared when loading or switching conversations
+- Silence extension-caused hydration warnings on <html> and <body>
+@

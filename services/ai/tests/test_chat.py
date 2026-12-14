@@ -14,6 +14,9 @@ class FakeEmbedder:
     def embed(self, texts):
         return [[0.1, 0.2] for _ in texts]
 
+    def embed_query(self, query):
+        return [0.1, 0.2]
+
 
 class FakeSearcher:
     def __init__(self, hits=()):
@@ -112,7 +115,7 @@ def test_chat_endpoint_returns_answer_and_citations(monkeypatch):
     from app.config import get_settings
 
     monkeypatch.setattr(get_settings(), "xai_api_key", "test-key")
-    monkeypatch.setattr(route, "OpenAIEmbedder", lambda s: FakeEmbedder())
+    monkeypatch.setattr(route, "LocalEmbedder", lambda s: FakeEmbedder())
     monkeypatch.setattr(
         route, "PostgresChunkSearcher", lambda url: FakeSearcher([hit("a")])
     )
@@ -175,7 +178,7 @@ def test_chat_endpoint_passes_history_to_the_model(monkeypatch):
 
     llm = FakeLLM("ok [1]")
     monkeypatch.setattr(get_settings(), "xai_api_key", "test-key")
-    monkeypatch.setattr(route, "OpenAIEmbedder", lambda s: FakeEmbedder())
+    monkeypatch.setattr(route, "LocalEmbedder", lambda s: FakeEmbedder())
     monkeypatch.setattr(
         route, "PostgresChunkSearcher", lambda url: FakeSearcher([hit("a")])
     )

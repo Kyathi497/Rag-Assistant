@@ -30,7 +30,7 @@ def ingest_document(
     embedder: Embedder,
     store: ChunkStore,
     reporter: StatusReporter,
-    chunk_tokens: int = 500,
+    chunk_tokens: int = 350,
     overlap_tokens: int = 50,
 ) -> int:
     """Parse, chunk, embed and store one document version. Returns the chunk count.

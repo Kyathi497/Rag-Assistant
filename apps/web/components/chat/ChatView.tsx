@@ -36,16 +36,24 @@ export function ChatView() {
   // The conversation this view shows (undefined until the first load). A ref,
   // so a reply that arrives after the user moved elsewhere can tell it is stale.
   const currentId = useRef<string | null | undefined>(undefined);
+  const skipLoad = useRef<string | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
 
   // Follow the URL: a sidebar click, "new chat", or deleting the open one.
-  // The URL we set ourselves after the first answer matches currentId, so it
-  // does not trigger a reload.
+  // After the first answer we change the URL ourselves; skipLoad marks that id
+  // so the effect does not reload a conversation we already have on screen.
+  // It must not skip on "same id as last time": React (dev) runs effects twice and
+  // cancels the first run, so a skipped second run would leave the fetch ignored
+  // and the spinner on forever.
   useEffect(() => {
     const id = idFromPath(pathname);
-    if (currentId.current === id) return;
     currentId.current = id;
+    if (id && skipLoad.current === id) {
+      skipLoad.current = null;
+      return;
+    }
+    skipLoad.current = null;
     setSending(false);
     setMessages([]);
     if (!id) {
@@ -105,6 +113,7 @@ export function ChatView() {
         if ((currentId.current ?? null) !== sentIn) return; // user went elsewhere meanwhile
         if (!sentIn) {
           currentId.current = reply.conversationId;
+          skipLoad.current = reply.conversationId;
           window.history.replaceState(null, "", `/chat/${reply.conversationId}`);
         }
         setMessages((list) => [
